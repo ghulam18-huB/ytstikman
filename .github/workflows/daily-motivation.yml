@@ -1,0 +1,98 @@
+name: Daily stickman motivation short
+
+on:
+  schedule:
+    - cron: "0 15 * * *"
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to YouTube (otherwise render a preview)
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+  packages: read
+
+concurrency:
+  group: daily-stickman-motivation
+  cancel-in-progress: false
+
+jobs:
+  create-video:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/ghulam18-hub/${{ github.event.repository.name }}:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+    timeout-minutes: 75
+    env:
+      CI: "true"
+      GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      GEMINI_TEXT_MODEL: ${{ vars.GEMINI_TEXT_MODEL || 'gemini-3.5-flash-lite' }}
+      YOUTUBE_CLIENT_ID: ${{ secrets.YOUTUBE_CLIENT_ID }}
+      YOUTUBE_CLIENT_SECRET: ${{ secrets.YOUTUBE_CLIENT_SECRET }}
+      YOUTUBE_REFRESH_TOKEN: ${{ secrets.YOUTUBE_REFRESH_TOKEN }}
+      YOUTUBE_PRIVACY_STATUS: ${{ secrets.YOUTUBE_PRIVACY_STATUS || 'private' }}
+      NTFY_SERVER: ${{ secrets.NTFY_SERVER }}
+      NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+      NTFY_TOKEN: ${{ secrets.NTFY_TOKEN }}
+      MUSIC_TRACK: ${{ vars.MUSIC_TRACK }}
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Run tests
+        run: python -m unittest discover -s tests -v
+
+      - name: Sync Remotion source and assets into the container runtime
+        run: |
+          if [ -d /app/remotion/src ] && [ -d remotion/src ]; then
+            cp -rf remotion/src/* /app/remotion/src/
+            mkdir -p /app/remotion/public
+            cp -rf remotion/public/* /app/remotion/public/
+          fi
+
+      - name: Generate and publish music-only motivation short
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          PUBLISH_MANUAL: ${{ inputs.publish }}
+        run: |
+          if [ "$EVENT_NAME" = "schedule" ] || [ "$PUBLISH_MANUAL" = "true" ]; then
+            python creator.py
+          else
+            python creator.py --dry-run
+          fi
+
+      - name: Save video, thumbnail and manifest artifact
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stickman-motivation-${{ github.run_number }}
+          path: output/videos/
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Notify workflow failure
+        if: failure()
+        run: |
+          if [ ! -f output/videos/.ntfy_failure_sent ]; then
+            python -c "from notifications import notify_automation_failed; notify_automation_failed('Daily stickman motivation workflow failed before upload completed. Check GitHub Actions run #${{ github.run_number }}.')"
+          fi
+
+      - name: Persist video progress
+        if: success() && (github.event_name == 'schedule' || inputs.publish)
+        run: |
+          repo="$GITHUB_WORKSPACE"
+          git config --global --add safe.directory "$repo"
+          git -C "$repo" rev-parse --show-toplevel
+          git -C "$repo" config user.name "github-actions[bot]"
+          git -C "$repo" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "$repo" add series-state.json
+          if ! git -C "$repo" diff --cached --quiet; then
+            git -C "$repo" commit -m "Advance stickman motivation video"
+            git -C "$repo" push origin "HEAD:$GITHUB_REF_NAME"
+          fi

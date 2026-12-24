@@ -1,0 +1,17 @@
+.env
+.env.*
+!.env.example
+client_secret*.json
+*oauth*client*.json
+__pycache__/
+*.py[cod]
+.venv/
+myvm/
+.pytest_cache/
+node_modules
+remotion/node_modules
+remotion/out/
+output/
+Music/
+music/*.wav
+.DS_Store

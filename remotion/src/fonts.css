@@ -1,0 +1,73 @@
+/* Local fonts are loaded with @remotion/fonts in src/theme.ts (delayRender safe).
+   These @font-face rules mirror the bundled files for CSS-only usage. */
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 500;
+  src: url("../public/fonts/inter-latin-500-normal.woff2") format("woff2");
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 600;
+  src: url("../public/fonts/inter-latin-600-normal.woff2") format("woff2");
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 700;
+  src: url("../public/fonts/inter-latin-700-normal.woff2") format("woff2");
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 800;
+  src: url("../public/fonts/inter-latin-800-normal.woff2") format("woff2");
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Inter";
+  font-style: normal;
+  font-weight: 900;
+  src: url("../public/fonts/inter-latin-900-normal.woff2") format("woff2");
+  font-display: block;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 400;
+  src: url("../public/fonts/jetbrains-mono-latin-400-normal.woff2") format("woff2");
+  font-display: block;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 500;
+  src: url("../public/fonts/jetbrains-mono-latin-500-normal.woff2") format("woff2");
+  font-display: block;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 600;
+  src: url("../public/fonts/jetbrains-mono-latin-600-normal.woff2") format("woff2");
+  font-display: block;
+}
+
+@font-face {
+  font-family: "JetBrains Mono";
+  font-style: normal;
+  font-weight: 700;
+  src: url("../public/fonts/jetbrains-mono-latin-700-normal.woff2") format("woff2");
+  font-display: block;
+}
