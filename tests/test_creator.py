@@ -117,6 +117,7 @@ class CreatorMainTests(unittest.TestCase):
     def run_main(self, argv, **patches):
         defaults = {
             "_load_dotenv": patch.object(creator, "_load_dotenv"),
+            "gemini_env": patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False),
             "render_video": patch.object(creator, "render_video", side_effect=make_fake_render()),
             "validate_youtube_authorization": patch.object(creator, "validate_youtube_authorization"),
             "upload_video_to_youtube": patch.object(creator, "upload_video_to_youtube", return_value="https://youtu.be/abc123"),
@@ -205,6 +206,7 @@ class CreatorMainTests(unittest.TestCase):
             out = root / "out"
             code = None
             with (
+                patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False),
                 patch.object(creator, "_load_dotenv"),
                 patch.object(creator, "validate_youtube_authorization"),
                 patch.object(creator, "render_video", side_effect=RuntimeError("render exploded")),
@@ -236,6 +238,7 @@ class CreatorMainTests(unittest.TestCase):
             state = root / "state.json"
             out = root / "out"
             with (
+                patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False),
                 patch.object(creator, "_load_dotenv"),
                 patch.object(creator, "validate_youtube_authorization"),
                 patch.object(creator, "render_video", side_effect=make_fake_render()),
