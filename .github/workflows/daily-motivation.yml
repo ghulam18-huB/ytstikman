@@ -56,7 +56,7 @@ jobs:
             cp -rf remotion/public/* /app/remotion/public/
           fi
 
-      - name: Generate and publish music-only motivation short
+      - name: Generate and publish continuous stickman motivation short
         env:
           EVENT_NAME: ${{ github.event_name }}
           PUBLISH_MANUAL: ${{ inputs.publish }}

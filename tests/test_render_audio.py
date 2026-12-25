@@ -100,6 +100,31 @@ class SoundtrackTests(unittest.TestCase):
             self.assertTrue(destination.is_file())
             self.assertGreater(destination.stat().st_size, 44)
 
+    def test_build_soundtrack_mixes_action_sfx_cues_including_launch(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            music = write_tone_wav(root / "music.wav", duration=2.0)
+            destination = root / "soundtrack_sfx.wav"
+            build_soundtrack(
+                destination,
+                duration=2.5,
+                beats=[
+                    {"startFrame": 0, "sfx": "tick", "gain": 0.9},
+                    {"startFrame": 15, "sfx": "riser", "gain": 0.8},
+                    {"startFrame": 30, "sfx": "launch", "gain": 1.1},
+                    {"startFrame": 55, "sfx": "impact", "gain": 1.0},
+                ],
+                music_path=music,
+                fps=30,
+                sfx_gain=0.72,
+                voice_segments=[],
+                duck_music=False,
+            )
+            with wave.open(str(destination), "rb") as audio:
+                self.assertEqual(audio.getnchannels(), 2)
+                self.assertEqual(audio.getframerate(), 44100)
+                self.assertEqual(audio.getnframes(), 110250)
+
 
 class InspectVideoTests(unittest.TestCase):
     def _probe_payload(self, **overrides):
@@ -179,12 +204,16 @@ class InspectVideoTests(unittest.TestCase):
 
 
 class RenderOrchestrationTests(unittest.TestCase):
-    def test_render_video_renders_remotion_then_muxes_music_only(self):
+    def test_render_video_renders_remotion_then_muxes_music_and_sfx(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             root = Path(temp_dir)
             destination = root / "out" / "video.mp4"
             audio_dir = root / "audio"
             music = write_tone_wav(root / "music.wav", duration=0.4)
+            beats = [
+                {"startFrame": 30, "sfx": "launch", "gain": 1.0},
+                {"startFrame": 120, "sfx": "impact", "gain": 0.9},
+            ]
             props = {
                 "width": 1080,
                 "height": 1920,
@@ -194,8 +223,9 @@ class RenderOrchestrationTests(unittest.TestCase):
                 "title": "Test",
                 "theme": "Action vs Perfectionism",
                 "scenes": [
-                    {"kind": "wall", "startFrame": 0, "endFrame": 900, "frames": 900, "duration": 30}
+                    {"kind": "rocket_launchpad", "startFrame": 0, "endFrame": 900, "frames": 900, "duration": 30}
                 ],
+                "beats": beats,
             }
             captured = {}
             audio_calls = {}
@@ -227,6 +257,7 @@ class RenderOrchestrationTests(unittest.TestCase):
                 "mean_volume_db": -12.0,
             }
             with (
+                patch("render._ffmpeg_binary", return_value="/usr/bin/ffmpeg"),
                 patch("render.resolve_music_track", return_value=music) as resolve_music,
                 patch("render.build_soundtrack", side_effect=fake_audio),
                 patch("render.render_remotion_scene", side_effect=fake_render),
@@ -243,17 +274,18 @@ class RenderOrchestrationTests(unittest.TestCase):
 
             resolve_music.assert_called_once_with(render_module.MUSIC_DIR, 4, None)
             self.assertEqual(audio_calls["duration"], 30.0)
-            self.assertEqual(audio_calls["beats"], [])
+            self.assertEqual(audio_calls["beats"], beats)
             self.assertEqual(audio_calls["voice_segments"], [])
-            self.assertEqual(audio_calls["sfx_gain"], 0.0)
+            self.assertGreater(audio_calls["sfx_gain"], 0.0)
             self.assertFalse(audio_calls["duck_music"])
             self.assertEqual(audio_calls["music_path"], music)
             self.assertEqual(captured["props"], props)
             self.assertIsNone(captured["frame_range"])
             info_json = json.loads((audio_dir / "audio-info.json").read_text(encoding="utf-8"))
-            self.assertEqual(info_json["audio_mode"], "music_only")
+            self.assertEqual(info_json["audio_mode"], "music_and_sfx")
             self.assertFalse(info_json["voiceover"])
-            self.assertFalse(info_json["sfx"])
+            self.assertTrue(info_json["sfx"])
+            self.assertEqual(info_json["sfx_cues"], 2)
             self.assertEqual(info_json["music_track"], "music.wav")
             self.assertEqual(info_json["duration_seconds"], 30.0)
 
@@ -266,6 +298,8 @@ class RenderOrchestrationTests(unittest.TestCase):
             self.assertEqual(mux[-1], str(destination))
             self.assertEqual(mux_commands[1][-1], str(root / "out" / "thumb.png"))
             self.assertEqual(info["music_track"], "music.wav")
+            self.assertEqual(info["audio_mode"], "music_and_sfx")
+            self.assertTrue(info["sfx"])
             self.assertEqual(info["width"], 1080)
             inspect.assert_called_once_with(destination)
 

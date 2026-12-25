@@ -6,6 +6,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
+from audio_synth import SFX_TYPES
 from concepts import (
     CONCEPTS,
     SCENE_KINDS,
@@ -34,37 +35,36 @@ def raw_storyboard(concept_index: int = 0) -> dict:
     return {
         "title": concept["title"],
         "theme": theme_name(concept["theme_id"]),
+        "lesson_summary": concept["lesson_summary"],
         "scenes": concept["scenes"],
     }
 
 
 class ConceptLibraryTests(unittest.TestCase):
-    def test_library_covers_all_four_themes_and_every_scene_kind(self):
+    def test_library_uses_single_continuous_type_across_all_four_themes(self):
         self.assertEqual(len(THEMES), 4)
         self.assertEqual([theme["id"] for theme in THEMES], ["action", "discipline", "compounding", "mindset"])
         self.assertEqual(len(CONCEPTS), 24)
         self.assertEqual(len({concept["id"] for concept in CONCEPTS}), 24)
+        self.assertEqual(CONCEPTS[0]["id"], "action-taker-vs-perfectionist")
+        self.assertEqual(CONCEPTS[0]["scenes"][0]["kind"], "rocket_launchpad")
+
         theme_counts = {theme["id"]: 0 for theme in THEMES}
         seen_kinds = set()
-        seen_variants = set()
         for index, concept in enumerate(CONCEPTS, 1):
             theme_counts[concept["theme_id"]] += 1
             storyboard = validate_storyboard(raw_storyboard(index - 1))
             self.assertEqual(storyboard["title"], concept["title"])
-            self.assertEqual(len(storyboard["scenes"]), 4)
-            duration = sum(scene["duration"] for scene in storyboard["scenes"])
-            self.assertGreaterEqual(duration, MIN_VIDEO_SECONDS)
-            self.assertLessEqual(duration, MAX_VIDEO_SECONDS)
-            for scene in storyboard["scenes"]:
-                seen_kinds.add(scene["kind"])
-                if scene["kind"] == "split_race":
-                    seen_variants.add(scene["variant"])
-                self.assertIn(scene["headline_accent"].lower(), scene["headline"].lower())
-                self.assertIn(scene["caption_accent"].lower(), scene["caption"].lower())
+            self.assertEqual(len(storyboard["scenes"]), 1)
+            scene = storyboard["scenes"][0]
+            seen_kinds.add(scene["kind"])
+            self.assertGreaterEqual(scene["duration"], MIN_VIDEO_SECONDS)
+            self.assertLessEqual(scene["duration"], MAX_VIDEO_SECONDS)
+            self.assertGreaterEqual(len(scene["attempts"]), 5)
+            self.assertEqual(scene["attempts"][-1]["outcome"], "breakthrough")
         self.assertEqual(theme_counts, {"action": 6, "discipline": 6, "compounding": 6, "mindset": 6})
         self.assertEqual(seen_kinds, set(SCENE_KINDS))
-        self.assertEqual(seen_variants, {"painters", "pullups"})
-        self.assertIn("24 curated concepts across 4 themes", describe_library())
+        self.assertIn("24 curated continuous-story concepts across 4 themes", describe_library())
 
     def test_concept_for_index_rotates_filters_and_returns_copies(self):
         first = concept_for_index(1)
@@ -89,45 +89,33 @@ class ConceptLibraryTests(unittest.TestCase):
 class StoryboardValidationTests(unittest.TestCase):
     def test_valid_storyboard_is_normalized(self):
         raw = raw_storyboard(0)
-        raw["title"] = "  Dream   Big. Act Small.  "
+        raw["title"] = "  Action   Taker vs Perfectionist  "
+        raw["scenes"][0]["left_label"] = "  ACTION   TAKER  "
         result = validate_storyboard(raw)
-        self.assertEqual(result["title"], "Dream Big. Act Small.")
-        self.assertEqual(len(result["scenes"]), 4)
-        self.assertEqual(result["scenes"][0]["variant"], "painters")
-        self.assertEqual(result["scenes"][2]["step_labels"], ["ROUGH", "DONE", "BETTER", "AGAIN"])
+        self.assertEqual(result["title"], "Action Taker vs Perfectionist")
+        self.assertEqual(len(result["scenes"]), 1)
+        self.assertEqual(result["scenes"][0]["left_label"], "ACTION TAKER")
+        self.assertEqual(result["scenes"][0]["right_label"], "PERFECTIONIST")
+        self.assertEqual(len(result["scenes"][0]["attempts"]), 7)
 
-    def test_rejects_bad_accent_ascii_and_durations(self):
+    def test_rejects_multi_scene_and_invalid_fields(self):
         raw = raw_storyboard(0)
-        raw["scenes"][0]["headline_accent"] = "NOT IN HEADLINE"
-        with self.assertRaisesRegex(ValueError, "exact phrase"):
+        raw["scenes"].append(copy.deepcopy(raw["scenes"][0]))
+        with self.assertRaisesRegex(ValueError, "exactly 1 scene"):
             validate_storyboard(raw)
 
         raw = raw_storyboard(0)
-        raw["scenes"][0]["headline"] = "ONE WAITED FOR PERFECT. ONE JUST STARTED!"
-        raw["scenes"][0]["headline_accent"] = "PERFECT"
         raw["title"] = "Caf\u00e9 mindset"
         with self.assertRaisesRegex(ValueError, "ASCII"):
             validate_storyboard(raw)
 
         raw = raw_storyboard(0)
-        for scene in raw["scenes"]:
-            scene["duration"] = 5
-        with self.assertRaisesRegex(ValueError, "Total duration"):
+        raw["scenes"][0]["duration"] = 18
+        with self.assertRaisesRegex(ValueError, "between 25 and 50"):
             validate_storyboard(raw)
 
         raw = raw_storyboard(0)
-        raw["scenes"][0]["duration"] = 4
-        with self.assertRaisesRegex(ValueError, "between 5 and 12"):
-            validate_storyboard(raw)
-
-        raw = raw_storyboard(0)
-        raw["scenes"] = raw["scenes"][:2]
-        with self.assertRaisesRegex(ValueError, "3 to 6 animated scenes"):
-            validate_storyboard(raw)
-
-    def test_rejects_bad_kind_and_missing_scene_fields(self):
-        raw = raw_storyboard(0)
-        raw["scenes"][0]["kind"] = "explosion"
+        raw["scenes"][0]["kind"] = "split_race"
         with self.assertRaisesRegex(ValueError, "kind must be one of"):
             validate_storyboard(raw)
 
@@ -137,53 +125,8 @@ class StoryboardValidationTests(unittest.TestCase):
             validate_storyboard(raw)
 
         raw = raw_storyboard(0)
-        raw["scenes"][0]["variant"] = "dance"
-        with self.assertRaisesRegex(ValueError, "variant must be one of"):
-            validate_storyboard(raw)
-
-        raw = raw_storyboard(0)
-        raw["scenes"][2]["step_labels"] = ["ONE", "TWO"]
-        with self.assertRaisesRegex(ValueError, "3 to 5"):
-            validate_storyboard(raw)
-
-        raw = raw_storyboard(0)
-        raw["scenes"][2]["step_labels"] = ["TOO", "MANY", "WORDS", "IN", "ONE", "LABEL"]
-        with self.assertRaisesRegex(ValueError, "3 to 5"):
-            validate_storyboard(raw)
-
-        raw = raw_storyboard(0)
-        raw["scenes"][1]["goal_label"] = None
-        with self.assertRaisesRegex(ValueError, "goal_label is required"):
-            validate_storyboard(raw)
-
-        raw = raw_storyboard(0)
-        raw["scenes"][3]["slip_label"] = "X" * 30
-        with self.assertRaisesRegex(ValueError, "at most 22"):
-            validate_storyboard(raw)
-
-    def test_validates_alternate_caption_and_scene_specific_labels(self):
-        raw = raw_storyboard(0)
-        raw["scenes"][0]["caption_alt"] = "START SCARED ANYWAY."
-        raw["scenes"][0]["caption_alt_accent"] = "SCARED"
-        raw["scenes"][0]["caption_switch"] = 0.5
-        raw["scenes"][1]["accent_color"] = "red"
-        raw["scenes"][1]["caption_alt_accent"] = "START"
-        result = validate_storyboard(raw)
-        self.assertEqual(result["scenes"][0]["caption_alt_accent"], "SCARED")
-        self.assertEqual(result["scenes"][0]["caption_switch"], 0.5)
-        self.assertEqual(result["scenes"][1]["accent_color"], "red")
-
-        raw = raw_storyboard(0)
-        raw["scenes"][0]["caption_alt"] = "ALT"
-        raw["scenes"][0]["caption_alt_accent"] = "MISSING"
-        with self.assertRaisesRegex(ValueError, "exact phrase"):
-            validate_storyboard(raw)
-
-        raw = raw_storyboard(0)
-        raw["scenes"][0]["caption_alt"] = "ALT"
-        raw["scenes"][0]["caption_alt_accent"] = "ALT"
-        raw["scenes"][0]["caption_switch"] = 0.95
-        with self.assertRaisesRegex(ValueError, "between 0.25 and 0.8"):
+        raw["scenes"][0]["sky_mood"] = "neon"
+        with self.assertRaisesRegex(ValueError, "sky_mood must be one of"):
             validate_storyboard(raw)
 
         raw = raw_storyboard(0)
@@ -191,28 +134,75 @@ class StoryboardValidationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "accent_color must be one of"):
             validate_storyboard(raw)
 
+    def test_rejects_invalid_attempt_sequences(self):
+        raw = raw_storyboard(0)
+        raw["scenes"][0]["attempts"] = raw["scenes"][0]["attempts"][:3]
+        with self.assertRaisesRegex(ValueError, "5 to 8 attempts"):
+            validate_storyboard(raw)
+
+        raw = raw_storyboard(0)
+        raw["scenes"][0]["attempts"][-1]["outcome"] = "crash_mid"
+        with self.assertRaisesRegex(ValueError, "final attempt must be 'breakthrough'"):
+            validate_storyboard(raw)
+
+        raw = raw_storyboard(0)
+        raw["scenes"][0]["attempts"][0]["outcome"] = "breakthrough"
+        with self.assertRaisesRegex(ValueError, "only be 'breakthrough' on the final attempt"):
+            validate_storyboard(raw)
+
+        raw = raw_storyboard(0)
+        raw["scenes"][0]["attempts"][0]["scale"] = 3.5
+        with self.assertRaisesRegex(ValueError, "between 0.25 and 1.6"):
+            validate_storyboard(raw)
+
+        raw = raw_storyboard(0)
+        raw["scenes"][0]["countdown_labels"] = ["ONLY_ONE"]
+        with self.assertRaisesRegex(ValueError, "2 to 4"):
+            validate_storyboard(raw)
+
 
 class RemotionPropsTests(unittest.TestCase):
-    def test_build_props_makes_contiguous_30fps_frames(self):
+    def test_build_props_builds_single_continuous_timeline_and_sfx_beats(self):
         storyboard = validate_storyboard(raw_storyboard(0))
         props = build_props(storyboard, 7)
         self.assertEqual((props["width"], props["height"], props["fps"]), (1080, 1920, 30))
         self.assertEqual(props["episode"], 7)
-        self.assertEqual(len(props["scenes"]), 4)
-        cursor = 0
-        for scene in props["scenes"]:
-            self.assertEqual(scene["startFrame"], cursor)
-            self.assertEqual(scene["frames"], scene["endFrame"] - scene["startFrame"])
-            self.assertGreater(scene["frames"], 0)
-            self.assertEqual(scene["endFrame"], cursor + scene["frames"])
-            cursor = scene["endFrame"]
-        self.assertEqual(cursor, props["durationInFrames"])
+        self.assertEqual(props["videoType"], "single_continuous")
+        self.assertEqual(len(props["scenes"]), 1)
+
+        scene = props["scenes"][0]
+        self.assertEqual(scene["startFrame"], 0)
+        self.assertEqual(scene["frames"], props["durationInFrames"])
+        self.assertEqual(scene["endFrame"], props["durationInFrames"])
         self.assertEqual(props["durationInFrames"], 36 * 30)
+
+        timeline = scene["timeline"]
+        self.assertEqual(len(timeline["attempts"]), 7)
+        cursor = 0
+        for item in timeline["attempts"]:
+            self.assertEqual(item["startFrame"], cursor)
+            self.assertLess(item["startFrame"], item["buildEndFrame"])
+            self.assertLess(item["buildEndFrame"], item["launchFrame"])
+            self.assertLess(item["launchFrame"], item["eventFrame"])
+            self.assertLessEqual(item["eventFrame"], item["endFrame"])
+            cursor = item["endFrame"]
+        self.assertEqual(cursor, props["durationInFrames"])
+        self.assertEqual(len(timeline["countdownFrames"]), 4)
+
+        beats = props["beats"]
+        self.assertGreaterEqual(len(beats), 10)
+        sfx_used = {beat["sfx"] for beat in beats}
+        self.assertTrue(sfx_used.issubset(set(SFX_TYPES)))
+        self.assertIn("launch", sfx_used)
+        self.assertIn("impact", sfx_used)
+        self.assertIn("tick", sfx_used)
+        self.assertIn("riser", sfx_used)
+
         validate_props(props)
 
         bad = copy.deepcopy(props)
         bad["durationInFrames"] += 1
-        with self.assertRaisesRegex(ValueError, "add up"):
+        with self.assertRaisesRegex(ValueError, "must equal durationInFrames"):
             validate_props(bad)
 
         bad = copy.deepcopy(props)
@@ -245,27 +235,19 @@ class StateAndMetadataTests(unittest.TestCase):
                 with self.assertRaisesRegex(RuntimeError, "Invalid next_video"):
                     read_next_video(state)
 
-    def test_youtube_metadata_uses_storyboard_lessons_and_theme(self):
+    def test_youtube_metadata_uses_contrast_labels_and_summary(self):
         storyboard = validate_storyboard(raw_storyboard(0))
-        storyboard["scenes"][0]["caption_alt"] = "START SCARED ANYWAY."
         captions = collect_captions(storyboard)
-        self.assertEqual(len(captions), 6)
-        self.assertIn("START SCARED ANYWAY.", captions)
+        self.assertEqual(len(captions), 2)
+        self.assertIn("ACTION TAKER vs PERFECTIONIST", captions[1])
 
         metadata = build_youtube_metadata(storyboard, 1)
         self.assertLessEqual(len(metadata["title"]), 100)
         self.assertIn("Action vs Perfectionism", metadata["title"])
         self.assertIn("#shorts", metadata["title"])
-        self.assertIn("Lessons in this short:", metadata["description"])
-        self.assertIn("Music only. No voiceover.", metadata["description"])
-        self.assertIn(captions[0], metadata["description"])
+        self.assertIn("Contrast: ACTION TAKER vs PERFECTIONIST", metadata["description"])
+        self.assertIn("Music & sound effects.", metadata["description"])
         self.assertIn("perfectionism", metadata["tags"])
-
-        for concept_index in (6, 12, 18):
-            other = validate_storyboard(raw_storyboard(concept_index))
-            meta = build_youtube_metadata(other, concept_index + 1)
-            self.assertIn(other["theme"], meta["title"])
-            self.assertGreaterEqual(len(meta["tags"]), 4)
 
 
 class GeminiStoryboardTests(unittest.TestCase):

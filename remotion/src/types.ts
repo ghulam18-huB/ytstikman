@@ -1,46 +1,66 @@
 export type SceneKind =
-  | "split_race"
-  | "staircase"
-  | "wall"
-  | "mirror"
-  | "seed_tree"
-  | "climb"
-  | "comfort_zone"
-  | "compound"
-  | "mindset";
+  | "rocket_launchpad"
+  | "tower_skyline"
+  | "bridge_canyon"
+  | "mountain_ascent";
 
 export type AccentColor = "yellow" | "red" | "blue" | "green";
+export type SkyMood = "midnight" | "deep_navy" | "twilight" | "obsidian";
+export type AttemptOutcome =
+  | "crash_low"
+  | "crash_mid"
+  | "blast_back"
+  | "eject_parachute"
+  | "near_miss"
+  | "breakthrough";
+export type AttemptColor = "red" | "orange" | "green" | "blue" | "white";
+export type RightPropStyle =
+  | "mega_rocket"
+  | "giant_blueprint"
+  | "polished_stone"
+  | "pristine_gear";
+
+export type AttemptSpec = {
+  badge: string;
+  outcome: AttemptOutcome;
+  ride: boolean;
+  scale: number;
+  color: AttemptColor;
+};
+
+export type TimedAttempt = AttemptSpec & {
+  index: number;
+  startFrame: number;
+  buildEndFrame: number;
+  launchFrame: number;
+  eventFrame: number;
+  recoverFrame: number;
+  endFrame: number;
+};
+
+export type SceneTimeline = {
+  attempts: TimedAttempt[];
+  countdownFrames: number[];
+};
+
+export type BeatCue = {
+  startFrame: number;
+  sfx: "none" | "whoosh" | "impact" | "pop" | "tick" | "riser" | "launch";
+  gain?: number;
+};
 
 export type SceneSpec = {
   kind: SceneKind;
   duration: number;
-  headline: string;
-  headline_accent: string;
-  caption: string;
-  caption_accent: string;
-  caption_alt?: string;
-  caption_alt_accent?: string;
-  caption_switch?: number;
+  left_label: string;
+  right_label: string;
   accent_color?: AccentColor;
-  variant?: "painters" | "pullups";
-  left_label?: string;
-  right_label?: string;
-  left_counter?: string;
-  right_counter?: string;
-  step_labels?: string[];
-  obstacle_label?: string;
-  goal_label?: string;
-  mirror_label?: string;
-  seen_label?: string;
-  unseen_label?: string;
-  slip_label?: string;
-  comfort_label?: string;
-  risk_label?: string;
-  plant_label?: string;
-  curve_label?: string;
-  result_label?: string;
-  before_text?: string;
-  after_text?: string;
+  sky_mood?: SkyMood;
+  right_prop_style?: RightPropStyle;
+  attempts: AttemptSpec[];
+  countdown_labels?: string[];
+  target_label?: string;
+  timeline?: SceneTimeline;
 };
 
 export type SceneWithFrames = SceneSpec & {
@@ -57,7 +77,9 @@ export type VideoProps = {
   episode: number;
   title: string;
   theme: string;
+  videoType?: "single_continuous";
   scenes: SceneWithFrames[];
+  beats?: BeatCue[];
 };
 
 export type SceneRenderProps = {

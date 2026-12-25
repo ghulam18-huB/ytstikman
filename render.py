@@ -319,7 +319,7 @@ def render_video(
     music_track: str | None = None,
     thumbnail_destination: Path | None = None,
 ) -> dict[str, Any]:
-    """Render an animation to MP4 with a music-only soundtrack (no voiceover or SFX)."""
+    """Render a continuous animation to MP4 with background music and action-synced SFX."""
     destination = Path(destination)
     destination.parent.mkdir(parents=True, exist_ok=True)
     audio_dir = Path(audio_dir)
@@ -330,23 +330,27 @@ def render_video(
     props_path.write_text(json.dumps(props, indent=2) + "\n", encoding="utf-8")
 
     selected_music = resolve_music_track(music_directory, video_index, music_track)
+    beats = props.get("beats") or []
+    has_sfx = bool(beats)
+    audio_mode = "music_and_sfx" if has_sfx else "music_only"
     soundtrack = audio_dir / "soundtrack.wav"
     build_soundtrack(
         soundtrack,
         duration=duration,
-        beats=[],
+        beats=beats,
         music_path=selected_music,
         fps=VIDEO_FPS,
-        sfx_gain=0.0,
+        sfx_gain=0.72 if has_sfx else 0.0,
         voice_segments=[],
         duck_music=False,
     )
     (audio_dir / "audio-info.json").write_text(
         json.dumps(
             {
-                "audio_mode": "music_only",
+                "audio_mode": audio_mode,
                 "voiceover": False,
-                "sfx": False,
+                "sfx": has_sfx,
+                "sfx_cues": len(beats),
                 "music_track": selected_music.name,
                 "duration_seconds": round(duration, 3),
             },
@@ -378,7 +382,7 @@ def render_video(
             raise RuntimeError(f"Video mux failed: {rendered.stderr[-1200:]}")
 
     thumbnail = thumbnail_destination or destination.with_name("thumbnail.png")
-    thumbnail_time = max(1.0, duration * 0.3)
+    thumbnail_time = max(1.0, duration * 0.80)
     thumbnail_result = subprocess.run(
         [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-ss", f"{thumbnail_time:.2f}",
          "-i", str(destination), "-frames:v", "1", str(thumbnail)],
@@ -390,4 +394,6 @@ def render_video(
         raise RuntimeError(f"Could not extract the video thumbnail: {thumbnail_result.stderr[-800:]}")
     info = inspect_video(destination)
     info["music_track"] = selected_music.name
+    info["audio_mode"] = audio_mode
+    info["sfx"] = has_sfx
     return info

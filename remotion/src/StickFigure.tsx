@@ -13,7 +13,17 @@ export type Pose =
   | "lift"
   | "run"
   | "cheer"
-  | "point";
+  | "point"
+  | "clipboard"
+  | "crouch_tinker"
+  | "shock"
+  | "despair"
+  | "brace"
+  | "knocked_down"
+  | "ride"
+  | "climb"
+  | "parachute"
+  | "hammer";
 
 type Point = [number, number];
 
@@ -28,7 +38,9 @@ export type StickFigureProps = {
   lift?: number;
   flip?: boolean;
   rotation?: number;
+  headTilt?: number;
   headband?: boolean;
+  blankHead?: boolean;
   opacity?: number;
   expression?: "smile" | "happy" | "sad" | "flat" | "strain";
 };
@@ -43,27 +55,29 @@ export const StickFigure: React.FC<StickFigureProps> = ({
   x,
   y,
   scale = 1,
-  color = COLORS.ink,
+  color = "#F4F6FA",
   pose = "stand",
   phase = 0,
   bulk = 1,
   lift = 0,
   flip = false,
   rotation = 0,
+  headTilt = 0,
   headband = false,
+  blankHead = true,
   opacity = 1,
   expression,
 }) => {
-  const torsoW = 40 + 32 * (bulk - 1);
-  const headR = 30 + 2.5 * (bulk - 1);
-  const limbW = 17 + 6 * (bulk - 1);
-  const armRoot = torsoW * 0.38;
+  const torsoW = 36 + 26 * (bulk - 1);
+  const headR = 27 + 2.5 * (bulk - 1);
+  const limbW = 15 + 5 * (bulk - 1);
+  const armRoot = torsoW * 0.34;
   const hipRoot = 9;
 
   let hipX = 0;
-  let hipY = -92;
+  let hipY = -88;
   let shoulderX = 0;
-  let shoulderY = -166;
+  let shoulderY = -160;
   let headOX = 0;
   let headOY = 0;
 
@@ -79,13 +93,13 @@ export const StickFigure: React.FC<StickFigureProps> = ({
   const defaultArms = (): void => {
     const sl: Point = [shoulderX - armRoot, shoulderY];
     const sr: Point = [shoulderX + armRoot, shoulderY];
-    armL = [sl, [sl[0] - 14, shoulderY + 42], [sl[0] - 18, shoulderY + 82]];
-    armR = [sr, [sr[0] + 14, shoulderY + 42], [sr[0] + 18, shoulderY + 82]];
+    armL = [sl, [sl[0] - 13, shoulderY + 40], [sl[0] - 17, shoulderY + 78]];
+    armR = [sr, [sr[0] + 13, shoulderY + 40], [sr[0] + 17, shoulderY + 78]];
   };
 
   const defaultLegs = (): void => {
-    legL = [[hipX - hipRoot, hipY], [hipX - hipRoot - 4, -50], [hipX - hipRoot - 6, -10]];
-    legR = [[hipX + hipRoot, hipY], [hipX + hipRoot + 4, -50], [hipX + hipRoot + 6, -10]];
+    legL = [[hipX - hipRoot, hipY], [hipX - hipRoot - 4, -48], [hipX - hipRoot - 6, -10]];
+    legR = [[hipX + hipRoot, hipY], [hipX + hipRoot + 4, -48], [hipX + hipRoot + 6, -10]];
   };
 
   if (pose === "stand") {
@@ -99,154 +113,242 @@ export const StickFigure: React.FC<StickFigureProps> = ({
     shoulderX = sway * 0.3;
     const sl: Point = [shoulderX - armRoot, shoulderY];
     const sr: Point = [shoulderX + armRoot, shoulderY];
-    armL = [sl, [sl[0] - 14, shoulderY + 42], [sl[0] - 18, shoulderY + 82]];
-    armR = [sr, [sr[0] + 22, shoulderY - 8], [sr[0] - 6, shoulderY - 34]];
+    armL = [sl, [sl[0] - 16, shoulderY + 44], [sl[0] + 6, shoulderY + 62]];
+    armR = [sr, [sr[0] + 24, shoulderY - 6], [sr[0] - 4, shoulderY - 34]];
     defaultLegs();
     expressionOut = "flat";
+  } else if (pose === "clipboard") {
+    const nod = Math.sin(phase * 2.2) * 3;
+    shoulderX = 6;
+    shoulderY = -158;
+    headOX = 6;
+    headOY = 4 + nod * 0.4;
+    armL = [[shoulderX - armRoot, shoulderY], [shoulderX + 20, shoulderY + 26], [shoulderX + 38, shoulderY + 12]];
+    armR = [[shoulderX + armRoot, shoulderY], [shoulderX + 28, shoulderY + 28], [shoulderX + 42, shoulderY + 8]];
+    legL = [[-hipRoot, hipY], [-12, -48], [-14, -10]];
+    legR = [[hipRoot + 2, hipY], [14, -48], [18, -10]];
+    const padX = shoulderX + 44;
+    const padY = shoulderY + 6;
+    addon = (
+      <g transform={`translate(${padX} ${padY}) rotate(-16)`}>
+        <rect x={-12} y={-20} width={26} height={34} rx={3} fill="#D9DFE8" stroke="#6E778A" strokeWidth={3} />
+        <rect x={-7} y={-24} width={16} height={7} rx={2} fill="#8B93A6" />
+        <line x1={-6} y1={-8} x2={8} y2={-8} stroke="#50586A" strokeWidth={2.5} strokeLinecap="round" />
+        <line x1={-6} y1={0} x2={6} y2={0} stroke="#50586A" strokeWidth={2.5} strokeLinecap="round" />
+      </g>
+    );
+    expressionOut = "flat";
+  } else if (pose === "crouch_tinker") {
+    const reach = Math.sin(phase * 4.5) * 4;
+    hipX = -8;
+    hipY = -54;
+    shoulderX = 12;
+    shoulderY = -114;
+    headOX = 12;
+    headOY = 10;
+    armL = [[shoulderX - armRoot, shoulderY], [shoulderX + 22, shoulderY + 28], [shoulderX + 42 + reach, shoulderY + 18]];
+    armR = [[shoulderX + armRoot, shoulderY], [shoulderX + 28, shoulderY + 34], [shoulderX + 46 + reach, shoulderY + 28]];
+    legL = [[hipX - 4, hipY], [-30, -28], [-22, -10]];
+    legR = [[hipX + 10, hipY], [28, -42], [24, -10]];
+    addon = (
+      <g transform={`translate(${shoulderX + 48 + reach} ${shoulderY + 22}) rotate(${-10 + reach * 2})`}>
+        <rect x={-8} y={-14} width={20} height={26} rx={2} fill="#DDE3EC" stroke="#6E778A" strokeWidth={2.5} />
+      </g>
+    );
+    expressionOut = "flat";
+  } else if (pose === "shock") {
+    const shake = Math.sin(phase * 18) * 3;
+    shoulderX = -4 + shake * 0.4;
+    shoulderY = -164;
+    headOX = -2;
+    headOY = -4;
+    armL = [[shoulderX - armRoot, shoulderY], [-44, shoulderY - 12], [-28, shoulderY - 46]];
+    armR = [[shoulderX + armRoot, shoulderY], [44, shoulderY - 12], [28, shoulderY - 46]];
+    legL = [[-hipRoot, hipY], [-20, -48], [-24, -10]];
+    legR = [[hipRoot, hipY], [20, -48], [24, -10]];
+    expressionOut = "strain";
+  } else if (pose === "despair") {
+    hipX = -6;
+    hipY = -44;
+    shoulderX = 12;
+    shoulderY = -88;
+    headOX = 16;
+    headOY = 18;
+    armL = [[shoulderX - armRoot, shoulderY], [shoulderX - 18, shoulderY - 18], [shoulderX + 10, shoulderY - 38]];
+    armR = [[shoulderX + armRoot, shoulderY], [shoulderX + 26, shoulderY - 14], [shoulderX + 18, shoulderY - 38]];
+    legL = [[hipX - 6, hipY], [-26, -24], [-18, -10]];
+    legR = [[hipX + 8, hipY], [26, -26], [30, -10]];
+    expressionOut = "sad";
+  } else if (pose === "brace") {
+    hipX = -8;
+    hipY = -84;
+    shoulderX = -22;
+    shoulderY = -152;
+    headOX = -14;
+    headOY = 4;
+    armL = [[shoulderX - armRoot, shoulderY], [shoulderX - 30, shoulderY - 6], [shoulderX - 18, shoulderY - 34]];
+    armR = [[shoulderX + armRoot, shoulderY], [shoulderX + 34, shoulderY - 16], [shoulderX + 52, shoulderY - 32]];
+    legL = [[hipX, hipY], [-32, -46], [-44, -10]];
+    legR = [[hipX + 8, hipY], [24, -46], [34, -10]];
+    expressionOut = "strain";
+  } else if (pose === "knocked_down") {
+    hipX = -46;
+    hipY = -18;
+    shoulderX = 28;
+    shoulderY = -26;
+    headOX = 18;
+    headOY = 20;
+    armL = [[shoulderX - 8, shoulderY], [shoulderX - 24, -8], [shoulderX - 42, -10]];
+    armR = [[shoulderX + 8, shoulderY], [shoulderX + 4, -8], [shoulderX + 22, -12]];
+    legL = [[hipX, hipY], [-82, -26], [-108, -12]];
+    legR = [[hipX, hipY + 4], [-76, -14], [-104, -8]];
+    footL = -10;
+    footR = -10;
+    expressionOut = "sad";
+  } else if (pose === "ride") {
+    const bounce = Math.sin(phase * 6) * 2.5;
+    hipX = 0;
+    hipY = -58 + bounce * 0.4;
+    shoulderX = 4;
+    shoulderY = -126 + bounce;
+    headOX = 4;
+    headOY = 2;
+    armL = [[shoulderX - armRoot, shoulderY], [-24, shoulderY + 26], [-18, shoulderY + 54]];
+    armR = [[shoulderX + armRoot, shoulderY], [28, shoulderY + 18], [40, shoulderY + 42]];
+    legL = [[-hipRoot, hipY], [-34, -36], [-26, -6]];
+    legR = [[hipRoot, hipY], [34, -36], [26, -6]];
+    footL = 10;
+    footR = 10;
+    expressionOut = "happy";
+  } else if (pose === "climb") {
+    const s = Math.sin(phase * 8);
+    hipY = -84;
+    shoulderX = 6;
+    shoulderY = -156;
+    armL = [[shoulderX - armRoot, shoulderY], [-30, shoulderY - 24 - s * 16], [-16, shoulderY - 56 - s * 24]];
+    armR = [[shoulderX + armRoot, shoulderY], [32, shoulderY - 24 + s * 16], [18, shoulderY - 56 + s * 24]];
+    legL = [[-hipRoot, hipY], [-28, -54 + s * 14], [-16, -14 + s * 18]];
+    legR = [[hipRoot, hipY], [28, -54 - s * 14], [16, -14 - s * 18]];
+    expressionOut = "strain";
+  } else if (pose === "parachute") {
+    const sway = Math.sin(phase * 3.2) * 5;
+    hipX = 0;
+    hipY = -86;
+    shoulderX = sway * 0.3;
+    shoulderY = -158;
+    armL = [[shoulderX - armRoot, shoulderY], [-36, shoulderY - 38], [-32, shoulderY - 78]];
+    armR = [[shoulderX + armRoot, shoulderY], [36, shoulderY - 38], [32, shoulderY - 78]];
+    legL = [[-hipRoot, hipY], [-18, -46], [-14, -10]];
+    legR = [[hipRoot, hipY], [18, -46], [14, -10]];
+    expressionOut = "happy";
+  } else if (pose === "hammer") {
+    const swing = Math.sin(phase * 9);
+    shoulderX = 8;
+    shoulderY = -158;
+    armL = [[shoulderX - armRoot, shoulderY], [shoulderX + 18, shoulderY + 24], [shoulderX + 42, shoulderY + 12]];
+    armR = [[shoulderX + armRoot, shoulderY], [shoulderX + 36, shoulderY - 18 - swing * 24], [shoulderX + 58, shoulderY - 32 - swing * 42]];
+    defaultLegs();
+    const hand = armR[2];
+    addon = (
+      <g transform={`translate(${hand[0]} ${hand[1]}) rotate(${-35 - swing * 45})`}>
+        <line x1={0} y1={0} x2={0} y2={-32} stroke="#B8844A" strokeWidth={6} strokeLinecap="round" />
+        <rect x={-12} y={-40} width={24} height={12} rx={3} fill="#CFD8E3" />
+      </g>
+    );
+    expressionOut = "strain";
   } else if (pose === "slump") {
     shoulderX = 10;
-    shoulderY = -150;
+    shoulderY = -146;
     headOX = 14;
     headOY = 18;
     const sl: Point = [shoulderX - armRoot, shoulderY];
     const sr: Point = [shoulderX + armRoot, shoulderY];
-    armL = [sl, [sl[0] - 6, shoulderY + 40], [sl[0] - 14, shoulderY + 76]];
-    armR = [sr, [sr[0] + 8, shoulderY + 40], [sr[0] + 16, shoulderY + 78]];
-    legL = [[-hipRoot, hipY], [-28, -50], [-34, -10]];
-    legR = [[hipRoot, hipY], [26, -50], [32, -10]];
+    armL = [sl, [sl[0] - 6, shoulderY + 38], [sl[0] - 14, shoulderY + 72]];
+    armR = [sr, [sr[0] + 8, shoulderY + 38], [sr[0] + 16, shoulderY + 74]];
+    legL = [[-hipRoot, hipY], [-26, -48], [-32, -10]];
+    legR = [[hipRoot, hipY], [24, -48], [30, -10]];
     expressionOut = "sad";
   } else if (pose === "sit") {
-    hipY = -40;
-    shoulderY = -110;
+    hipY = -38;
+    shoulderY = -108;
     headOY = 10;
     const sl: Point = [shoulderX - armRoot, shoulderY];
     const sr: Point = [shoulderX + armRoot, shoulderY];
-    armL = [sl, [sl[0] - 20, shoulderY + 26], [sl[0] - 34, hipY - 18]];
-    armR = [sr, [sr[0] + 20, shoulderY + 26], [sr[0] + 34, hipY - 18]];
-    legL = [[hipX - hipRoot, hipY], [-46, -54], [-64, -10]];
-    legR = [[hipX + hipRoot, hipY], [44, -54], [62, -10]];
-    footL = 14;
-    footR = 14;
+    armL = [sl, [sl[0] - 18, shoulderY + 24], [sl[0] - 32, hipY - 16]];
+    armR = [sr, [sr[0] + 18, shoulderY + 24], [sr[0] + 32, hipY - 16]];
+    legL = [[hipX - hipRoot, hipY], [-44, -52], [-60, -10]];
+    legR = [[hipX + hipRoot, hipY], [42, -52], [58, -10]];
     expressionOut = "sad";
-  } else if (pose === "paint") {
-    const wiggle = Math.sin(phase * 4.6) * 8;
-    const bounce = Math.sin(phase * 3.1) * 3;
-    shoulderY = -164 + bounce;
-    const sl: Point = [-armRoot, shoulderY];
-    const sr: Point = [armRoot, shoulderY];
-    armL = [sl, [sl[0] - 26, shoulderY + 18], [sl[0] - 38, shoulderY + 52]];
-    armR = [sr, [sr[0] + 32, shoulderY - 24], [sr[0] + 60 + wiggle * 0.6, shoulderY - 48 + wiggle * 0.5]];
-    legL = [[-hipRoot, hipY], [-20, -50], [-22, -10]];
-    legR = [[hipRoot, hipY], [22, -50], [26, -10]];
-    const hand = armR[2];
-    addon = (
-      <g>
-        <line
-          x1={hand[0]}
-          y1={hand[1]}
-          x2={hand[0] + 24}
-          y2={hand[1] - 20}
-          stroke={COLORS.orange}
-          strokeWidth={6}
-          strokeLinecap="round"
-        />
-        <line
-          x1={hand[0] + 20}
-          y1={hand[1] - 16}
-          x2={hand[0] + 29}
-          y2={hand[1] - 24}
-          stroke={COLORS.yellow}
-          strokeWidth={7}
-          strokeLinecap="round"
-        />
-      </g>
-    );
-    expressionOut = "smile";
   } else if (pose === "push") {
-    hipY = -88;
+    hipY = -86;
     shoulderX = 28;
-    shoulderY = -156;
+    shoulderY = -152;
     headOX = 16;
     headOY = 2;
-    armL = [[shoulderX + 2, shoulderY + 10], [64, -146], [102, -150]];
-    armR = [[shoulderX + 2, shoulderY - 4], [70, -156], [106, -164]];
-    legL = [[-hipRoot, hipY], [-44, -52], [-66, -10]];
+    armL = [[shoulderX + 2, shoulderY + 10], [62, -142], [98, -146]];
+    armR = [[shoulderX + 2, shoulderY - 4], [68, -152], [102, -160]];
+    legL = [[-hipRoot, hipY], [-44, -50], [-64, -10]];
     legR = [[hipRoot, hipY], [34, -48], [32, -10]];
-    footL = 12;
-    footR = 12;
     expressionOut = "strain";
   } else if (pose === "pullup") {
     const l = Math.max(0, Math.min(1, lift));
     shoulderX = 0;
-    shoulderY = -172 + 52 * l;
-    hipY = -94 + 52 * l;
-    headOY = 0;
+    shoulderY = -168 + 50 * l;
+    hipY = -92 + 50 * l;
     const sl: Point = [-armRoot, shoulderY];
     const sr: Point = [armRoot, shoulderY];
-    armL = [sl, [-(24 + 26 * l), shoulderY - 60 - 18 * l], [-38, -310]];
-    armR = [sr, [24 + 26 * l, shoulderY - 60 - 18 * l], [38, -310]];
-    legL = [[-hipRoot, hipY], [-17, hipY + 44], [-11, hipY + 82]];
-    legR = [[hipRoot, hipY], [17, hipY + 44], [11, hipY + 82]];
-    footL = 8;
-    footR = 8;
+    armL = [sl, [-(24 + 24 * l), shoulderY - 58 - 16 * l], [-36, -304]];
+    armR = [sr, [24 + 24 * l, shoulderY - 58 - 16 * l], [36, -304]];
+    legL = [[-hipRoot, hipY], [-16, hipY + 42], [-10, hipY + 80]];
+    legR = [[hipRoot, hipY], [16, hipY + 42], [10, hipY + 80]];
     expressionOut = "strain";
   } else if (pose === "flex") {
     const bounce = Math.sin(phase * 2.4) * 2;
-    shoulderY = -164 + bounce * 0.4;
+    shoulderY = -160 + bounce * 0.4;
     const sl: Point = [shoulderX - armRoot, shoulderY];
     const sr: Point = [shoulderX + armRoot, shoulderY];
-    const elbow = 62 + 12 * (bulk - 1);
-    const hand = 42 + 5 * (bulk - 1);
-    armL = [sl, [-elbow, -190 - bounce * 0.4], [-hand, -242 + bounce]];
-    armR = [sr, [elbow, -190 - bounce * 0.4], [hand, -242 + bounce]];
-    legL = [[-hipRoot - 2, hipY], [-26 - 3 * (bulk - 1), -50], [-28 - 3 * (bulk - 1), -10]];
-    legR = [[hipRoot + 2, hipY], [26 + 3 * (bulk - 1), -50], [28 + 3 * (bulk - 1), -10]];
+    armL = [sl, [-60, -186 - bounce * 0.4], [-40, -236 + bounce]];
+    armR = [sr, [60, -186 - bounce * 0.4], [40, -236 + bounce]];
+    legL = [[-hipRoot - 2, hipY], [-24, -48], [-26, -10]];
+    legR = [[hipRoot + 2, hipY], [24, -48], [26, -10]];
     expressionOut = "happy";
   } else if (pose === "lift") {
     const jitter = Math.sin(phase * 22) * 1.4;
     shoulderX = jitter * 0.3;
-    shoulderY = -164;
-    const sl: Point = [shoulderX - armRoot, shoulderY];
-    const sr: Point = [shoulderX + armRoot, shoulderY];
-    armL = [sl, [-38, -232], [-32, -300]];
-    armR = [sr, [38, -232], [32, -300]];
-    legL = [[-hipRoot - 3, hipY], [-32, -50], [-34, -10]];
-    legR = [[hipRoot + 3, hipY], [32, -50], [34, -10]];
+    shoulderY = -160;
+    armL = [[shoulderX - armRoot, shoulderY], [-36, -228], [-30, -292]];
+    armR = [[shoulderX + armRoot, shoulderY], [36, -228], [30, -292]];
+    legL = [[-hipRoot - 3, hipY], [-30, -48], [-32, -10]];
+    legR = [[hipRoot + 3, hipY], [30, -48], [32, -10]];
     expressionOut = "strain";
   } else if (pose === "run") {
     const s = Math.sin(phase * 8);
     const c = Math.cos(phase * 8);
     const bounce = Math.abs(s) * 6;
     shoulderX = 4;
-    shoulderY = -164 - bounce * 0.3;
+    shoulderY = -160 - bounce * 0.3;
     const sl: Point = [shoulderX - armRoot, shoulderY];
     const sr: Point = [shoulderX + armRoot, shoulderY];
-    armL = [sl, [sl[0] - 18 - s * 22, shoulderY + 34], [sl[0] - 12 - s * 38, shoulderY + 68]];
-    armR = [sr, [sr[0] + 18 + s * 22, shoulderY + 34], [sr[0] + 12 + s * 38, shoulderY + 68]];
-    legL = [[-hipRoot, hipY], [-8 + s * 24, -50 - Math.max(0, c) * 8], [-6 + s * 44, -10 - Math.max(0, c) * 18]];
-    legR = [[hipRoot, hipY], [8 - s * 24, -50 - Math.max(0, -c) * 8], [6 - s * 44, -10 - Math.max(0, -c) * 18]];
-    addon = (
-      <g opacity={0.4}>
-        <line x1={-78} y1={-162} x2={-112} y2={-160} stroke={color} strokeWidth={4} strokeLinecap="round" />
-        <line x1={-74} y1={-130} x2={-102} y2={-122} stroke={color} strokeWidth={4} strokeLinecap="round" />
-      </g>
-    );
+    armL = [sl, [sl[0] - 18 - s * 22, shoulderY + 34], [sl[0] - 12 - s * 36, shoulderY + 66]];
+    armR = [sr, [sr[0] + 18 + s * 22, shoulderY + 34], [sr[0] + 12 + s * 36, shoulderY + 66]];
+    legL = [[-hipRoot, hipY], [-8 + s * 24, -48 - Math.max(0, c) * 8], [-6 + s * 42, -10 - Math.max(0, c) * 16]];
+    legR = [[hipRoot, hipY], [8 - s * 24, -48 - Math.max(0, -c) * 8], [6 - s * 42, -10 - Math.max(0, -c) * 16]];
     expressionOut = "happy";
   } else if (pose === "cheer") {
     const bounce = Math.abs(Math.sin(phase * 4.2)) * 7;
     const wave = Math.sin(phase * 5) * 6;
-    shoulderY = -164 - bounce * 0.5;
+    shoulderY = -160 - bounce * 0.5;
     const sl: Point = [shoulderX - armRoot, shoulderY];
     const sr: Point = [shoulderX + armRoot, shoulderY];
-    armL = [sl, [-48, shoulderY - 40], [-64, shoulderY - 86 + wave]];
-    armR = [sr, [48, shoulderY - 40], [64, shoulderY - 86 - wave]];
+    armL = [sl, [-46, shoulderY - 38], [-60, shoulderY - 82 + wave]];
+    armR = [sr, [46, shoulderY - 38], [60, shoulderY - 82 - wave]];
     defaultLegs();
     expressionOut = "happy";
   } else if (pose === "point") {
     const sl: Point = [shoulderX - armRoot, shoulderY];
     const sr: Point = [shoulderX + armRoot, shoulderY];
-    armL = [sl, [sl[0] - 18, shoulderY + 24], [sl[0] - 4, shoulderY + 54]];
-    armR = [sr, [sr[0] + 34, shoulderY + 4], [sr[0] + 72, shoulderY + 12]];
+    armL = [sl, [sl[0] - 16, shoulderY + 24], [sl[0] - 4, shoulderY + 52]];
+    armR = [sr, [sr[0] + 32, shoulderY + 4], [sr[0] + 68, shoulderY + 12]];
     defaultLegs();
     expressionOut = "smile";
   } else {
@@ -256,7 +358,6 @@ export const StickFigure: React.FC<StickFigureProps> = ({
   }
 
   const finalExpression = expression ?? expressionOut;
-
   if (!armL || !armR || !legL || !legR) {
     defaultArms();
     defaultLegs();
@@ -268,7 +369,7 @@ export const StickFigure: React.FC<StickFigureProps> = ({
   const resolvedLegR = legR as Point[];
 
   const headX = shoulderX + headOX;
-  const headY = shoulderY - 46 + headOY;
+  const headY = shoulderY - 42 + headOY;
   const scaleX = flip ? -scale : scale;
 
   const footFromAnkle = (ankle: Point, foot: number): Point[] => {
@@ -277,7 +378,7 @@ export const StickFigure: React.FC<StickFigureProps> = ({
 
   return (
     <g
-      transform={`translate(${x} ${y}) rotate(${rotation}) scale(${scaleX} ${scale})`}
+      transform={`translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rotation.toFixed(1)}) scale(${scaleX.toFixed(3)} ${scale.toFixed(3)})`}
       opacity={opacity}
     >
       {[resolvedLegL, resolvedLegR].map((leg, index) => (
@@ -319,34 +420,38 @@ export const StickFigure: React.FC<StickFigureProps> = ({
           strokeLinejoin="round"
         />
       ))}
-      <g transform={`translate(${headX.toFixed(1)} ${headY.toFixed(1)})`}>
+      <g transform={`translate(${headX.toFixed(1)} ${headY.toFixed(1)}) rotate(${headTilt.toFixed(1)})`}>
         <circle cx={0} cy={0} r={headR} fill={color} />
         {headband ? (
           <g>
-            <line x1={-headR - 2} y1={-8} x2={-headR - 22} y2={-22} stroke="#E53935" strokeWidth={8} strokeLinecap="round" />
-            <line x1={-headR - 2} y1={-4} x2={-headR - 20} y2={-2} stroke="#E53935" strokeWidth={8} strokeLinecap="round" />
-            <rect x={-headR} y={-headR * 0.7} width={headR * 2} height={13} rx={5} fill="#E53935" />
+            <line x1={-headR - 2} y1={-8} x2={-headR - 20} y2={-20} stroke={COLORS.red} strokeWidth={7} strokeLinecap="round" />
+            <line x1={-headR - 2} y1={-4} x2={-headR - 18} y2={-2} stroke={COLORS.red} strokeWidth={7} strokeLinecap="round" />
+            <rect x={-headR} y={-headR * 0.7} width={headR * 2} height={11} rx={4} fill={COLORS.red} />
           </g>
         ) : null}
-        <circle cx={-10} cy={-2} r={3.2} fill="#050505" />
-        <circle cx={10} cy={-2} r={3.2} fill="#050505" />
-        {finalExpression === "happy" ? (
-          <path d="M -9 9 Q 0 21 9 9" fill="none" stroke="#050505" strokeWidth={4} strokeLinecap="round" />
-        ) : null}
-        {finalExpression === "smile" ? (
-          <path d="M -8 10 Q 0 17 8 10" fill="none" stroke="#050505" strokeWidth={3.4} strokeLinecap="round" />
-        ) : null}
-        {finalExpression === "sad" ? (
-          <path d="M -8 15 Q 0 8 8 15" fill="none" stroke="#050505" strokeWidth={3.4} strokeLinecap="round" />
-        ) : null}
-        {finalExpression === "flat" ? (
-          <line x1={-7} y1={12} x2={7} y2={12} stroke="#050505" strokeWidth={3.4} strokeLinecap="round" />
-        ) : null}
-        {finalExpression === "strain" ? (
+        {!blankHead ? (
           <g>
-            <line x1={-15} y1={-10} x2={-6} y2={-6} stroke="#050505" strokeWidth={3.2} strokeLinecap="round" />
-            <line x1={15} y1={-10} x2={6} y2={-6} stroke="#050505" strokeWidth={3.2} strokeLinecap="round" />
-            <path d="M -8 13 L 8 13" fill="none" stroke="#050505" strokeWidth={4} strokeLinecap="round" />
+            <circle cx={-9} cy={-2} r={3} fill="#050505" />
+            <circle cx={9} cy={-2} r={3} fill="#050505" />
+            {finalExpression === "happy" ? (
+              <path d="M -8 8 Q 0 19 8 8" fill="none" stroke="#050505" strokeWidth={3.6} strokeLinecap="round" />
+            ) : null}
+            {finalExpression === "smile" ? (
+              <path d="M -7 9 Q 0 16 7 9" fill="none" stroke="#050505" strokeWidth={3.2} strokeLinecap="round" />
+            ) : null}
+            {finalExpression === "sad" ? (
+              <path d="M -7 14 Q 0 7 7 14" fill="none" stroke="#050505" strokeWidth={3.2} strokeLinecap="round" />
+            ) : null}
+            {finalExpression === "flat" ? (
+              <line x1={-6} y1={11} x2={6} y2={11} stroke="#050505" strokeWidth={3.2} strokeLinecap="round" />
+            ) : null}
+            {finalExpression === "strain" ? (
+              <g>
+                <line x1={-13} y1={-9} x2={-5} y2={-5} stroke="#050505" strokeWidth={3} strokeLinecap="round" />
+                <line x1={13} y1={-9} x2={5} y2={-5} stroke="#050505" strokeWidth={3} strokeLinecap="round" />
+                <path d="M -7 12 L 7 12" fill="none" stroke="#050505" strokeWidth={3.6} strokeLinecap="round" />
+              </g>
+            ) : null}
           </g>
         ) : null}
       </g>

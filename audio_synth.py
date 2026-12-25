@@ -16,7 +16,7 @@ CHANNELS = 2
 DEFAULT_BPM = 96.0
 DEFAULT_MUSIC_SECONDS = 55.0
 DEFAULT_SFX = "none"
-SFX_TYPES = ("none", "whoosh", "impact", "pop", "tick", "riser")
+SFX_TYPES = ("none", "whoosh", "impact", "pop", "tick", "riser", "launch")
 AUDIO_EXTENSIONS = {".aac", ".flac", ".m4a", ".mp3", ".ogg", ".wav"}
 SYNTH_MUSIC_FILENAME = "background-bed.wav"
 # Keep mastered tracks as background below voiceover and beat-synced action SFX.
@@ -241,6 +241,33 @@ def _riser(seed: int = 6) -> array:
     return samples
 
 
+def _launch(seed: int = 8) -> array:
+    """Synthesize a deep rocket/thruster liftoff rumble with broadband exhaust noise."""
+    duration = 1.05
+    count = int(duration * SAMPLE_RATE)
+    rng = random.Random(seed)
+    samples = array("f", [0.0]) * count
+    sub_phase = 0.0
+    grit_phase = 0.0
+    lowpass = 0.0
+    for index in range(count):
+        t = index / SAMPLE_RATE
+        progress = index / max(1, count - 1)
+        attack = min(1.0, t / 0.08)
+        release = max(0.0, (1.0 - progress) ** 0.75)
+        envelope = attack * release
+        sub_freq = 44.0 + 36.0 * (1.0 - progress)
+        grit_freq = 112.0 + 48.0 * math.sin(t * 17.0)
+        sub_phase = (sub_phase + sub_freq * _TABLE_SIZE / SAMPLE_RATE) % _TABLE_SIZE
+        grit_phase = (grit_phase + grit_freq * _TABLE_SIZE / SAMPLE_RATE) % _TABLE_SIZE
+        noise = rng.uniform(-1.0, 1.0)
+        lowpass += 0.14 * (noise - lowpass)
+        roar = lowpass * 0.72 + (noise - lowpass) * 0.18
+        tone = _SINE_TABLE[int(sub_phase)] * 0.42 + _SINE_TABLE[int(grit_phase)] * 0.14
+        samples[index] = (roar + tone) * envelope * 0.85
+    return samples
+
+
 def _sfx_samples(kind: str, cache: dict[str, array]) -> array | None:
     if kind in {"", "none", None}:
         return None
@@ -257,6 +284,8 @@ def _sfx_samples(kind: str, cache: dict[str, array]) -> array | None:
             cache[kind] = _tick()
         elif kind == "riser":
             cache[kind] = _riser()
+        elif kind == "launch":
+            cache[kind] = _launch()
     return cache[kind]
 
 
@@ -592,8 +621,11 @@ def build_soundtrack(
         if not samples:
             continue
         start_frame = int(beat.get("startFrame", 0))
+        beat_gain = float(beat.get("gain", 1.0)) * sfx_gain
+        if beat_gain <= 0:
+            continue
         start_index = int(round(start_frame / fps * SAMPLE_RATE))
-        _mix_mono(left, right, start_index, samples, sfx_gain)
+        _mix_mono(left, right, start_index, samples, beat_gain)
 
     _normalize_buffers(left, right, target_peak=0.88)
     return _write_stereo_wav(destination, left, right)

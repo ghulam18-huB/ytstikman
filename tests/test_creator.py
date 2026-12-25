@@ -24,6 +24,8 @@ def fake_render_result(video_index: int = 1):
         "audio_channels": 2,
         "mean_volume_db": -12.5,
         "music_track": "track.mp3",
+        "audio_mode": "music_and_sfx",
+        "sfx": True,
     }
 
 
@@ -80,10 +82,13 @@ class GenerateOneTests(unittest.TestCase):
             manifest = json.loads((output_dir / "manifest.json").read_text(encoding="utf-8"))
             self.assertEqual(manifest["video_index"], 1)
             self.assertEqual(manifest["concept_id"], CONCEPTS[0]["id"])
+            self.assertEqual(manifest["video_type"], "single_continuous")
+            self.assertEqual(manifest["metaphor"], CONCEPTS[0]["scenes"][0]["kind"])
             self.assertEqual(manifest["storyboard_source"], "library")
-            self.assertEqual(manifest["audio_mode"], "music_only")
+            self.assertEqual(manifest["audio_mode"], "music_and_sfx")
             self.assertFalse(manifest["voiceover"])
-            self.assertFalse(manifest["sfx"])
+            self.assertTrue(manifest["sfx"])
+            self.assertGreater(manifest["sfx_cues"], 0)
             self.assertEqual(manifest["width"], 1080)
             self.assertEqual(manifest["height"], 1920)
             self.assertEqual(manifest["fps"], 30)
