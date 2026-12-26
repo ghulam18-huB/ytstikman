@@ -76,21 +76,17 @@ def _generate_one(
         thumbnail_destination=thumbnail,
     )
 
-    beats = props.get("beats") or []
     manifest = {
         "video_index": video_index,
         "library_size": len(CONCEPTS),
         "concept_id": concept["id"],
-        "video_type": "single_continuous",
-        "metaphor": storyboard["scenes"][0]["kind"],
         "theme": storyboard["theme"],
         "theme_id": concept["theme_id"],
         "title": storyboard["title"],
         "storyboard_source": storyboard_source,
-        "audio_mode": info.get("audio_mode", "music_and_sfx" if beats else "music_only"),
+        "audio_mode": "music_only",
         "voiceover": False,
-        "sfx": bool(info.get("sfx", bool(beats))),
-        "sfx_cues": len(beats),
+        "sfx": False,
         "background_music": info["music_track"],
         "duration_seconds": round(info["duration_seconds"], 2),
         "width": info["width"],
@@ -113,7 +109,7 @@ def _generate_one(
     )
 
     if dry_run:
-        print(f"Preview generated: {video} ({info['duration_seconds']:.1f} seconds, {manifest['audio_mode']})")
+        print(f"Preview generated: {video} ({info['duration_seconds']:.1f} seconds, music only)")
         return {"index": video_index, "title": storyboard["title"], "theme": storyboard["theme"], "video": str(video), "uploaded": False}
 
     privacy_status = os.getenv("YOUTUBE_PRIVACY_STATUS", "public")
@@ -139,7 +135,7 @@ def _generate_one(
 
 def main() -> int:
     parser = argparse.ArgumentParser(
-        description="Generate and publish single continuous side-by-side stick-figure motivation Shorts.",
+        description="Generate and publish music-only stick-figure motivation Shorts across four human-concept themes.",
     )
     parser.add_argument("--date", type=date.fromisoformat, default=datetime.now(timezone.utc).date())
     parser.add_argument("--state-file", type=Path, default=STATE_FILE)
